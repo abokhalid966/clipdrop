@@ -156,6 +156,30 @@ def kill_leftover_ffmpeg():
         log(f"Couldn't check for old FFmpeg recorders: {e!r}")
 
 
+_tqs_cache = {}
+
+
+def input_queue_args(ffmpeg):
+    """["-thread_queue_size", "1024"] if this FFmpeg takes it on an input.
+    Newer FFmpeg builds only allow it on outputs and then refuse to start at
+    all ("cannot be applied to input url"), so every capture failed."""
+    if ffmpeg not in _tqs_cache:
+        ok = False
+        try:
+            r = subprocess.run(
+                [ffmpeg, "-hide_banner", "-loglevel", "error", "-thread_queue_size", "1024",
+                 "-f", "lavfi", "-i", "color=black:s=64x64:r=10", "-frames:v", "1", "-f", "null", "-"],
+                capture_output=True, timeout=20, creationflags=NO_WINDOW)
+            ok = r.returncode == 0
+            if not ok:
+                err = r.stderr.decode("utf-8", "replace").strip().splitlines()
+                log(f"This FFmpeg doesn't take -thread_queue_size on inputs: {err[0] if err else 'no message'}")
+        except Exception as e:
+            log(f"Couldn't check FFmpeg's input options: {e!r}")
+        _tqs_cache[ffmpeg] = ok
+    return ["-thread_queue_size", "1024"] if _tqs_cache[ffmpeg] else []
+
+
 def _encoder_works(ffmpeg, enc):
     try:
         r = subprocess.run(
@@ -643,9 +667,9 @@ class Recorder:
         self.runs[run] = repr((self._video_input(mode), self._scale_filter(), self.encoder,
                                self.s.get("fps"), mic, self.seg_ext))
         self.run_id, self.run_started = run, time.time()
-        cmd = [self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-               "-thread_queue_size", "1024"] + self._video_input(mode)
-        cmd += ["-thread_queue_size", "1024", "-f", "s16le", "-ar", str(SAMPLE_RATE),
+        tqs = input_queue_args(self.ffmpeg)
+        cmd = [self.ffmpeg, "-hide_banner", "-loglevel", "error", "-y"] + tqs + self._video_input(mode)
+        cmd += tqs + ["-f", "s16le", "-ar", str(SAMPLE_RATE),
                 "-ac", "4" if mic else "2", "-i", "pipe:0"]
         gpu = mode.endswith("_gpu")
         vf = self._scale_filter()

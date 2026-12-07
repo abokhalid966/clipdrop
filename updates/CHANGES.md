@@ -1,5 +1,17 @@
 # ClipDrop versions
 
+## 6.2
+
+**ClipDrop 6.2: recording works with newer FFmpeg**
+- Fixed: on PCs that got a newer FFmpeg when ClipDrop was installed, recording never started and ClipDrop stayed on "starting". That FFmpeg refused one of ClipDrop's settings, so every capture method failed. ClipDrop now checks what your FFmpeg accepts and leaves that setting out when it isn't supported.
+
+<div dir="rtl">
+
+**ClipDrop 6.2: التسجيل يشتغل مع نسخ FFmpeg الأحدث**
+- تم الإصلاح: في الأجهزة اللي نزّلت نسخة أحدث من FFmpeg وقت تثبيت ClipDrop، التسجيل ما كان يبدأ أبداً ويبقى على "يبدأ". هذي النسخة كانت ترفض إعداد واحد من إعدادات ClipDrop، فكل طرق التصوير تفشل. الحين ClipDrop يتأكد وش يقبل FFmpeg عندك ويترك هذا الإعداد إذا ما كان مدعوم.
+
+</div>
+
 ## 6.1
 
 **ClipDrop 6.1: steady recording on every PC, and the window always opens**
