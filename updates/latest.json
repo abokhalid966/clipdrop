@@ -1,8 +1,8 @@
 {
-  "version": "6.1",
-  "file": "ClipDrop-Setup-6.1.exe",
-  "size": 560152,
-  "sha256": "4c9c3d7971af4841250e4b4a728315abfac8947b515fd34aaec5fe5a36d12a35",
-  "notes_en": "**ClipDrop 6.1: steady recording on every PC, and the window always opens**\n- On some PCs (often laptops with two graphics chips, or PCs without NVIDIA) the screen capture starts but never sends any picture. ClipDrop kept restarting it, so it flipped between \"recording\" and \"starting\" forever. Now, after 3 tries with no picture, it switches to another capture method that works on that PC and remembers to skip the broken one.\n- ClipDrop only says \"recording\" once real video is coming in.\n- Opening ClipDrop from the Start menu or desktop now shows its window, not just the small icon by the clock. When it starts with Windows it still stays quietly by the clock.\n- Opening ClipDrop while it's already running brings up its window, instead of starting a second copy.\n- Quit closes ClipDrop completely, so opening it again right away always works.",
-  "notes_ar": "**ClipDrop 6.1: تسجيل ثابت على كل جهاز، والنافذة دايماً تفتح**\n- في بعض الأجهزة (غالباً اللابتوبات اللي فيها كرتين شاشة، أو الأجهزة اللي ما فيها NVIDIA) التصوير يشتغل بس ما يرسل أي صورة. كان ClipDrop يعيد تشغيله على طول، فيتنقل بين \"يسجّل\" و\"يبدأ\" بدون نهاية. الحين بعد 3 محاولات بدون صورة، ينتقل لطريقة تصوير ثانية تشتغل على الجهاز ويتذكر يتجنب الخربانة.\n- ClipDrop ما يقول \"يسجّل\" إلا لما يجي فيديو فعلي.\n- فتح ClipDrop من قائمة ابدأ أو سطح المكتب الحين يطلع نافذته، مو بس الأيقونة الصغيرة جنب الساعة. ولما يشتغل مع ويندوز يبقى بهدوء جنب الساعة.\n- إذا فتحت ClipDrop وهو شغّال أصلاً، تطلع نافذته بدل ما تشتغل نسخة ثانية.\n- زر الإغلاق يقفل ClipDrop بالكامل، فتقدر تفتحه مرة ثانية على طول بدون مشاكل."
+  "version": "6.2",
+  "file": "ClipDrop-Setup-6.2.exe",
+  "size": 560392,
+  "sha256": "4d419afbe8df01f1af20601599c1e2d953079db6ab0d941d34d18ec215c79276",
+  "notes_en": "**ClipDrop 6.2: recording works with newer FFmpeg**\n- Fixed: on PCs that got a newer FFmpeg when ClipDrop was installed, recording never started and ClipDrop stayed on \"starting\". That FFmpeg refused one of ClipDrop's settings, so every capture method failed. ClipDrop now checks what your FFmpeg accepts and leaves that setting out when it isn't supported.",
+  "notes_ar": "**ClipDrop 6.2: التسجيل يشتغل مع نسخ FFmpeg الأحدث**\n- تم الإصلاح: في الأجهزة اللي نزّلت نسخة أحدث من FFmpeg وقت تثبيت ClipDrop، التسجيل ما كان يبدأ أبداً ويبقى على \"يبدأ\". هذي النسخة كانت ترفض إعداد واحد من إعدادات ClipDrop، فكل طرق التصوير تفشل. الحين ClipDrop يتأكد وش يقبل FFmpeg عندك ويترك هذا الإعداد إذا ما كان مدعوم."
 }
