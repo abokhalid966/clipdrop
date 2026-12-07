@@ -581,3 +581,28 @@ def open_app_window(url):
                     subprocess.Popen([str(exe), f"--app={url}", "--window-size=1200,820"])
                     return
     webbrowser.open(url)
+
+
+_instance_mutex = None
+
+
+def claim_single_instance():
+    """True if this is the only ClipDrop running (a named Windows mutex; Windows
+    lets go of it the moment the owner exits, even after a crash). Off Windows
+    always True. Called again until it works while an old copy is closing."""
+    global _instance_mutex
+    if not IS_WIN:
+        return True
+    if _instance_mutex:
+        return True
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateMutexW.restype = wintypes.HANDLE
+    k32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    h = k32.CreateMutexW(None, False, "Local\\ClipDrop.Running")
+    if not h:
+        return True  # can't tell: carry on like before
+    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS: another ClipDrop holds it
+        k32.CloseHandle(h)
+        return False
+    _instance_mutex = h
+    return True

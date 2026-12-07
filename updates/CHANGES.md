@@ -1,5 +1,25 @@
 # ClipDrop versions
 
+## 6.1
+
+**ClipDrop 6.1: steady recording on every PC, and the window always opens**
+- On some PCs (often laptops with two graphics chips, or PCs without NVIDIA) the screen capture starts but never sends any picture. ClipDrop kept restarting it, so it flipped between "recording" and "starting" forever. Now, after 3 tries with no picture, it switches to another capture method that works on that PC and remembers to skip the broken one.
+- ClipDrop only says "recording" once real video is coming in.
+- Opening ClipDrop from the Start menu or desktop now shows its window, not just the small icon by the clock. When it starts with Windows it still stays quietly by the clock.
+- Opening ClipDrop while it's already running brings up its window, instead of starting a second copy.
+- Quit closes ClipDrop completely, so opening it again right away always works.
+
+<div dir="rtl">
+
+**ClipDrop 6.1: تسجيل ثابت على كل جهاز، والنافذة دايماً تفتح**
+- في بعض الأجهزة (غالباً اللابتوبات اللي فيها كرتين شاشة، أو الأجهزة اللي ما فيها NVIDIA) التصوير يشتغل بس ما يرسل أي صورة. كان ClipDrop يعيد تشغيله على طول، فيتنقل بين "يسجّل" و"يبدأ" بدون نهاية. الحين بعد 3 محاولات بدون صورة، ينتقل لطريقة تصوير ثانية تشتغل على الجهاز ويتذكر يتجنب الخربانة.
+- ClipDrop ما يقول "يسجّل" إلا لما يجي فيديو فعلي.
+- فتح ClipDrop من قائمة ابدأ أو سطح المكتب الحين يطلع نافذته، مو بس الأيقونة الصغيرة جنب الساعة. ولما يشتغل مع ويندوز يبقى بهدوء جنب الساعة.
+- إذا فتحت ClipDrop وهو شغّال أصلاً، تطلع نافذته بدل ما تشتغل نسخة ثانية.
+- زر الإغلاق يقفل ClipDrop بالكامل، فتقدر تفتحه مرة ثانية على طول بدون مشاكل.
+
+</div>
+
 ## 6.0
 
 **ClipDrop 6.0: no more 1 fps clips**
