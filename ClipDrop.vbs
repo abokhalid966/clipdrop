@@ -5,4 +5,8 @@ dir = fso.GetParentFolderName(WScript.ScriptFullName)
 py = dir & "\runtime\python\pythonw.exe"
 If Not fso.FileExists(py) Then py = "pythonw.exe"
 sh.CurrentDirectory = dir
-sh.Run """" & py & """ """ & dir & "\clipdrop.py""", 0, False
+args = ""
+For Each a In WScript.Arguments
+  args = args & " """ & a & """"
+Next
+sh.Run """" & py & """ """ & dir & "\clipdrop.py""" & args, 0, False

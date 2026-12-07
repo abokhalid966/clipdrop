@@ -4,7 +4,7 @@
 Unicode true
 !define APP "ClipDrop"
 !ifndef VERSION
-  !define VERSION "6.0"
+  !define VERSION "6.1"
 !endif
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}"
 !ifndef OUTDIR
@@ -139,7 +139,7 @@ SectionEnd
 
 Section /o "Start ClipDrop with Windows" SecStartup
   FileOpen $1 "$SMSTARTUP\ClipDrop.vbs" w
-  FileWrite $1 'CreateObject("WScript.Shell").Run """$INSTDIR\ClipDrop.vbs""", 0$\r$\n'
+  FileWrite $1 'CreateObject("WScript.Shell").Run """$INSTDIR\ClipDrop.vbs"" --quiet", 0$\r$\n'
   FileClose $1
 SectionEnd
 

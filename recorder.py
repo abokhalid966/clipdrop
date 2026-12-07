@@ -570,6 +570,7 @@ class Recorder:
         self.picture_fps = None      # new pictures a second in the last checked piece
         self._renew = None           # (reason, slower): restart the capture, it went bad
         self._renew_lock = threading.Lock()
+        self._no_video_modes = set()  # capture methods that never sent any video on this PC
 
     @property
     def out_dir(self):
@@ -719,7 +720,8 @@ class Recorder:
         picture_fallback = False  # we moved down because the picture went bad
         while not self._stop.is_set():
             mode = modes[min(mi, len(modes) - 1)]
-            if mode.endswith("_gpu") and not self._gpu_ready(mode):
+            if mi < len(modes) - 1 and (mode in self._no_video_modes
+                                        or (mode.endswith("_gpu") and not self._gpu_ready(mode))):
                 mi += 1
                 continue
             self.mode = mode
@@ -732,12 +734,18 @@ class Recorder:
             started = time.time()
             segs = self._segments()
             self._newest, self._newest_at = (segs[-1].name if segs else None), started
-            self.running = True
+            # "recording" only once real video comes in: a new piece starts on a
+            # video keyframe, so two pieces from this run mean the picture flows
+            self.running = False
+            got_video = False
             stuck = False
             renew = None
             tick = started
             while self.proc.poll() is None and not self._stop.is_set():
                 self._cleanup()
+                if not got_video and sum(1 for p in self._segments() if self._run_of(p) == self.run_id) >= 2:
+                    got_video = self.running = True
+                    log(f"Video is coming in ({mode}, after {time.time() - started:.1f} s)")
                 now = time.time()
                 if now - tick > 20:
                     # The PC was asleep: the capture often comes back broken
@@ -805,10 +813,15 @@ class Recorder:
             # a game switching display mode), so a slower capture freezes too.
             # Crashes while the PC is locked don't count either: no capture
             # can see the lock screen, and the PC is fine once it's unlocked.
-            if stuck or renew or locked:
+            # A run that never sent any video counts as a failure too, however it
+            # ended: before, those runs were "stuck" restarts that reset the count,
+            # so a capture that can't work on this PC looped forever.
+            if renew or locked:
                 quick_fails = 0
-            elif time.time() - started < 10:
+            elif not got_video or (not stuck and time.time() - started < 10):
                 quick_fails += 1
+                if not got_video:
+                    log(f"No video came in from the {mode} capture ({quick_fails} time(s) in a row)")
             else:
                 quick_fails = 0
             if renew and renew[1] and mi < len(modes) - 1:
@@ -821,12 +834,24 @@ class Recorder:
             # only move down after 3 quick failures in a row, and try the best
             # method again 5 minutes later.
             elif quick_fails >= 3 and mi < len(modes) - 1:
+                if not got_video:
+                    # this method doesn't work on this PC: skip it from now on
+                    self._no_video_modes.add(mode)
                 mi += 1
                 quick_fails = 0
                 fell_back_at = time.time()
                 picture_fallback = False
                 log(f"Switching to the slower {modes[mi]} capture")
-            elif mi > 0 and fell_back_at and time.time() - fell_back_at > 300:
+            elif quick_fails >= 3 and not got_video and self._no_video_modes:
+                # even the last method sends nothing: forget what failed and go
+                # round again (slowly), in case it was only for a while
+                log("No capture method sent video. Trying them all again")
+                self._no_video_modes.clear()
+                mi = 0
+                fell_back_at = None
+                picture_fallback = False
+            elif mi > 0 and fell_back_at and time.time() - fell_back_at > 300 \
+                    and any(m not in self._no_video_modes for m in modes[:mi]):
                 mi = 0
                 quick_fails = 0
                 fell_back_at = None

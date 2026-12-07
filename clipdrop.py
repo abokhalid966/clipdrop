@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import recorder as rec_mod  # noqa: E402
 import winutil  # noqa: E402
 
-VERSION = "6.0"
+VERSION = "6.1"
 UPDATE_REPO = os.environ.get("CLIPDROP_UPDATE_REPO", "abokhalid966/clipdrop")  # where new versions are published
 HERE = Path(__file__).resolve().parent
 SETTINGS_FILE = HERE / "settings.json"
@@ -119,6 +119,8 @@ TEXT_AR = {
     "Open shared files folder": "فتح مجلد الملفات المشتركة",
     "Help": "المساعدة",
     "Quit ClipDrop": "إغلاق ClipDrop",
+    "ClipDrop is already running but isn't answering. Restart your PC, or end pythonw.exe in Task Manager, then open ClipDrop again.":
+        "ClipDrop شغّال بس ما يستجيب. أعد تشغيل جهازك، أو أنهِ pythonw.exe من مدير المهام، وبعدها افتح ClipDrop مرة ثانية.",
     "Clip saved  •  {secs}s": "تم حفظ المقطع  •  {secs} ث",
     "Couldn't save the clip": "تعذّر حفظ المقطع",
     "Saving clip...": "جارٍ حفظ المقطع...",
@@ -283,6 +285,24 @@ def autostart_on():
     return startup_file().exists()
 
 
+def startup_script():
+    # --quiet: starting with Windows only puts the icon by the clock (no window)
+    return f'CreateObject("WScript.Shell").Run """{HERE / "ClipDrop.vbs"}"" --quiet", 0\r\n'
+
+
+def fix_startup_script():
+    """Startup scripts from before 6.1 start ClipDrop without --quiet, which
+    would now open its window every time Windows starts."""
+    if sys.platform != "win32":
+        return
+    try:
+        link = startup_file()
+        if link.exists() and "--quiet" not in link.read_text(encoding="utf-8", errors="replace"):
+            link.write_text(startup_script(), encoding="utf-8")
+    except Exception as e:
+        print(f"Couldn't update the start-with-Windows script: {e}")
+
+
 def set_autostart(on):
     """Start ClipDrop when you sign in to Windows (a tiny script in the Startup folder)."""
     if sys.platform != "win32":
@@ -290,8 +310,7 @@ def set_autostart(on):
     link = startup_file()
     if on:
         link.parent.mkdir(parents=True, exist_ok=True)
-        link.write_text(f'CreateObject("WScript.Shell").Run """{HERE / "ClipDrop.vbs"}""", 0\r\n',
-                        encoding="utf-8")
+        link.write_text(startup_script(), encoding="utf-8")
     else:
         link.unlink(missing_ok=True)
 
@@ -1088,6 +1107,8 @@ class App:
     def apply_recorder(self, force=False):
         """Start, stop or restart the recorder to match the settings and the current game."""
         with self._rec_lock:
+            if getattr(self, "quitting", False):
+                return
             want, target = self._want_recording()
             r = self.recorder
             same_target = (r is not None and (r.target or {}).get("hwnd") == (target or {}).get("hwnd"))
@@ -1569,6 +1590,10 @@ def make_handler(app):
                     items = [f for f in (app.shared.item(i) for i in body.get("ids") or []) if f]
                     app.deliveries.resend(items)
                     return self._json({"ok": True, "count": len(items)})
+                if url.path == "/api/show_window" and self._local():
+                    # ClipDrop was started again while running: show its window
+                    winutil.open_app_window(f"http://127.0.0.1:{app.settings['port']}/")
+                    return self._json({"ok": True})
                 if url.path == "/api/share_paths" and self._local():
                     done = app.shared.add_paths(body.get("paths") or [])
                     return self._json({"ok": True, "count": len(done)})
@@ -1757,10 +1782,12 @@ def run_tray(app, server):
             os.startfile(folder)
 
     def quit_app(icon, *_):
+        app.quitting = True   # the game watcher must not start a new recorder now
         icon.stop()
         if app.recorder:
             app.recorder.stop()
         server.shutdown()
+        server.server_close()
 
     def first_hotkey_label(*_):
         h = app.settings["hotkeys"][0]
@@ -1846,9 +1873,42 @@ def send_from_explorer(paths):
                 started = True
                 pyw = Path(sys.executable).with_name("pythonw.exe")
                 exe = str(pyw) if pyw.exists() else sys.executable
-                subprocess.Popen([exe, str(HERE / "clipdrop.py")], cwd=str(HERE), creationflags=NO_WINDOW)
+                subprocess.Popen([exe, str(HERE / "clipdrop.py"), "--quiet"], cwd=str(HERE), creationflags=NO_WINDOW)
             time.sleep(1)
     fatal(tr(settings, "ClipDrop isn't running and couldn't be started."))
+
+
+def show_running_window():
+    """Ask the ClipDrop that's already running to show its window."""
+    import urllib.request
+    settings = dict(DEFAULTS)
+    try:
+        settings.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
+    except Exception:
+        pass
+    url = f"http://127.0.0.1:{int(settings['port'])}/api/show_window"
+    for _ in range(20):   # it may still be starting up
+        try:
+            req = urllib.request.Request(url, b"{}", {"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=5).read()
+            return True
+        except Exception:
+            if winutil.claim_single_instance():
+                return False   # it was closing and is gone now: we're the one
+            time.sleep(0.5)
+    return False
+
+
+def wait_for_old_copy():
+    """The other ClipDrop doesn't answer: wait a little for it to finish closing.
+    True when it's gone and we can start."""
+    for _ in range(20):
+        if winutil.claim_single_instance():
+            return True
+        time.sleep(0.5)
+    fatal(tr(dict(DEFAULTS), "ClipDrop is already running but isn't answering. "
+                             "Restart your PC, or end pythonw.exe in Task Manager, then open ClipDrop again."))
+    return False
 
 
 def main():
@@ -1857,6 +1917,8 @@ def main():
         if files:
             send_from_explorer(files)
         return
+    # --quiet: started with Windows (or after an update): stay by the clock, no window
+    quiet = "--quiet" in sys.argv or (CACHE_DIR / "update" / "updating.txt").exists()
     # Started without a console window (ClipDrop.vbs / pythonw): write messages to a log file
     if sys.stdout is None or sys.stderr is None or "pythonw" in Path(sys.executable).name.lower():
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -1869,6 +1931,11 @@ def main():
         logf = TimedLog(open(log_path, "a", encoding="utf-8", buffering=1))
         sys.stdout = sys.stderr = logf
         print(f"\n--- ClipDrop {VERSION} started {time.ctime()} ---")
+    # Only one ClipDrop at a time. Starting it again shows the running one's window.
+    # (The port alone can't tell: Windows lets a second copy share it.)
+    if not winutil.claim_single_instance():
+        if show_running_window() or not wait_for_old_copy():
+            return
     app = App()
     port = int(app.settings["port"])
     app.public_host = f"{lan_ip()}:{port}"
@@ -1907,11 +1974,15 @@ def main():
             tr(app.settings, "Recording is off"),
             tr(app.settings, "Press your clip key or open ClipDrop to turn it back on."))).start()
 
+    fix_startup_script()
     first_run = not (CACHE_DIR / "paired").exists()
     if first_run or "--pair" in sys.argv:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
         (CACHE_DIR / "paired").touch()
         threading.Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{port}/pair")).start()
+    elif not quiet and sys.platform == "win32":
+        # started by you (Start menu, desktop): show the window, not just the tray icon
+        threading.Timer(0.5, lambda: winutil.open_app_window(f"http://127.0.0.1:{port}/")).start()
 
     try:
         if "--no-tray" in sys.argv:
@@ -1921,10 +1992,19 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        app.quitting = True
         if app.recorder:
             app.recorder.stop()
         if app.hotkeys:
             app.hotkeys.stop()
+        print(f"--- ClipDrop {VERSION} closed ---")
+        try:
+            sys.stdout.flush()
+        except Exception:
+            pass
+        # end now, so nothing left over keeps ClipDrop half-open after Quit
+        # (then starting it again looked like it did nothing)
+        os._exit(0)
 
 
 if __name__ == "__main__":
